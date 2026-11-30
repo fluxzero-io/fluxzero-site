@@ -8,14 +8,14 @@ updates:
     directory: /
     schedule:
       interval: daily
-    open-pull-requests-limit: 10
+    open-pull-requests-limit: 0
     commit-message:
       prefix: 'deps(actions):'
   - package-ecosystem: npm
     directory: /
     schedule:
       interval: daily
-    open-pull-requests-limit: 10
+    open-pull-requests-limit: 0
     versioning-strategy: widen
     ignore:
       # @astrojs/check currently supports TypeScript 5 or 6.
@@ -37,6 +37,6 @@ updates:
     registries: [fluxzero]
     schedule:
       interval: daily
-    open-pull-requests-limit: 10
+    open-pull-requests-limit: 0
     commit-message:
       prefix: 'deps(maven):'
