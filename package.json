@@ -61,7 +61,7 @@
     "@types/semver": "^7.8.0",
     "parse5": "^8.0.1",
     "sass": "^1.105.2",
-    "sass-embedded": "^1.105.2",
+    "sass-embedded": "^2.1.0",
     "tailwindcss": "^4.3.3",
     "tsx": "^4.23.15",
     "wrangler": "4.176.0"
