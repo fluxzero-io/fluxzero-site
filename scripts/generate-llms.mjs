@@ -1,10 +1,11 @@
+import { assetsDirectory } from './worker-output.mjs';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'parse5';
 
 import { siteUrl, marketingPages, inlineMarketingPages, documentationPages, htmlFile } from './core-pages.mjs';
-const outputDirectory = join(process.cwd(), 'dist/client');
+const outputDirectory = join(process.cwd(), assetsDirectory);
 
 // These are the public marketing pages that explain and support the product.
 // Page copy, titles, and descriptions are read from the built HTML so the text
@@ -471,7 +472,7 @@ async function generateFiles() {
     const proposalIndex = process.argv.indexOf('--short-proposal');
     if (proposalIndex !== -1) {
         const target = process.argv[proposalIndex + 1];
-        if (!target) throw new Error('--short-proposal requires an output path outside dist');
+        if (!target) throw new Error('--short-proposal requires an output path outside the published assets directory');
         const absolute = resolve(target);
         if (absolute === outputDirectory || absolute.startsWith(outputDirectory + '/')) throw new Error('Keep proposals outside the published build');
         await mkdir(dirname(absolute), { recursive: true });

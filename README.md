@@ -117,7 +117,7 @@ The seeded local client accepts these exact website addresses:
 
 For **production**, the IDP has a separate `fluxzero-website` public client with Authorization Code, PKCE S256 and `openid profile`. The website needs `PUBLIC_WEBSITE_OIDC_ENABLED=true`, `PUBLIC_WEBSITE_OIDC_ISSUER=https://login.fluxzero.io`, `PUBLIC_WEBSITE_OIDC_CLIENT_ID=fluxzero-website` and `PUBLIC_WEBSITE_OIDC_SITE_ORIGIN=https://fluxzero.io` **at build time**. Its registered callbacks are `https://fluxzero.io/oidc/callback/`, `https://fluxzero.io/oidc/silent-callback/` and `https://fluxzero.io/oidc/logout-callback/` exactly. The IDP must allow `https://fluxzero.io` for token CORS and as a frame ancestor of its authorization endpoint; its session cookie must be available in that same-site iframe. The origin gate disables OIDC on separate `www` and Worker origins unless they have their own registered client; their account menu remains visible with Dashboard links. Set `PUBLIC_WEBSITE_DASHBOARD_URL` to the intended dashboard destination, or omit it to use `https://dashboard.fluxzero.io/`. These `PUBLIC_` values are browser configuration, never secrets. `auth.fluxzero.io` is the current Dashboard login destination; it is not the website client's issuer.
 
-CI builds with OIDC enabled only for `main`; pull-request previews keep it disabled. The OIDC tests run before the build. A Wrangler runtime `vars` change cannot enable OIDC in already generated HTML. Merging the change that sets these CI values activates the website OIDC flows on `https://fluxzero.io`, including login and account creation for visitors without a session. The current PR deploy targets one shared `preview` Wrangler environment, not an isolated URL per PR. To exercise production-like OIDC before merging, use a stable HTTPS preview hostname under `fluxzero.io`, give it a separately registered public client with exact callbacks and browser origin, and pass its settings to the preview build. A `workers.dev` hostname is cross-site from the production IDP and cannot be relied on for the hidden-iframe session check.
+CI builds with OIDC enabled only for `main`; pull-request previews keep it disabled. The OIDC tests run before the build. A Worker runtime binding change cannot enable OIDC in already generated HTML. Merging the change that sets these CI values activates the website OIDC flows on `https://fluxzero.io`, including login and account creation for visitors without a session. The current PR deploy targets one shared `preview` Worker environment, not an isolated URL per PR. To exercise production-like OIDC before merging, use a stable HTTPS preview hostname under `fluxzero.io`, give it a separately registered public client with exact callbacks and browser origin, and pass its settings to the preview build. A `workers.dev` hostname is cross-site from the production IDP and cannot be relied on for the hidden-iframe session check.
 
 For **Profile → Back to website** and a website card on the IDP profile, the IDP client additionally needs trusted `accountNavigation` metadata: `visible: true`, `startUri: https://fluxzero.io/`, and `returnBases: ["https://fluxzero.io/"]`. The website supplies `app_client=fluxzero-website` and an encoded `app_return` containing the exact current page; the IDP validates that URL against the registered return base. The machine browser-application `PUT` used for the original registration is create/adopt only and rejects changed configuration. Update the existing client through a separately reviewed, authorized IDP administration command, publish the OIDC configuration, and read it back. Until that metadata and the IDP account-navigation routes are live, ordinary login and registration can still work, but the profile page cannot promise a return link or app card. Merge this activation branch only after verifying those dependencies and the production callback, token and silent-session flows.
 
@@ -131,9 +131,9 @@ Run commands from the repository root.
 | `pnpm dev:website-stub` | Start Astro and the website-only local OIDC stub |
 | `pnpm dev:website-live-idp` | Start Astro for a separately running local IDP |
 | `pnpm test:website-oidc` | Check configuration, Chrome prerender lifecycle, account actions and real OIDC-library code+PKCE callbacks against the local stub |
-| `pnpm build` | Create the production Worker and static assets in `dist/` |
+| `pnpm build` | Create the production Worker and static assets in `.cloudflare/output/v1/` |
 | `pnpm test:worker` | Exercise the built Worker on loopback with synthetic auth bindings, without publishing or contacting GitHub login |
-| `pnpm preview` | Serve the existing production build locally with Wrangler |
+| `pnpm preview` | Serve the existing production build locally with Astro and workerd |
 | `pnpm sync:docs` | Refresh the generated docs from `fluxzero-sdk-java` |
 | `pnpm astro sync` | Refresh Astro content, generated types, and the release cache |
 | `pnpm test:changelog` | Run the changelog import regression tests |
@@ -143,7 +143,7 @@ Run commands from the repository root.
 | `pnpm test:product-code` | Compile the Java and Kotlin page examples and test their behavior with the published SDK (Java 25 and Maven required) |
 | `pnpm astro ...` | Run another Astro CLI command |
 
-The production build also generates `dist/client/llms.txt` and per-page Markdown from the rendered core marketing pages. These files are build artifacts; the website HTML remains their source of truth. `/llms-full.txt` temporarily redirects to `/llms.txt`.
+The production build also generates `.cloudflare/output/v1/workers/default/assets/llms.txt` and per-page Markdown from the rendered core marketing pages. These files are build artifacts; the website HTML remains their source of truth. `/llms-full.txt` temporarily redirects to `/llms.txt`.
 
 After CSS inlining, `scripts/protect-homepage-styles.mjs` adds a stylesheet Content
 Security Policy to the homepage. Hashes permit its exact built styles while
@@ -163,7 +163,7 @@ The [product-code tests](tests/product-code/README.md) extract both Java and Kot
 | `public/` | Static assets and marketing styles |
 | `scripts/sync-sdk-docs.mjs` | SDK documentation and static changelog sync |
 | `scripts/generate-llms.mjs` | Machine-readable marketing-content generation |
-| `wrangler.jsonc` | Cloudflare Worker environments, bindings, and production domains |
+| `cloudflare.config.ts` | Cloudflare Worker environments, bindings, and production domains |
 
 The changelog is generated in pages of 20 releases, newest first. Older pages stay
 out of the main docs sidebar and are reachable through Newer/Older links. Existing
@@ -206,16 +206,14 @@ Deployment is automated by [`.github/workflows/build-and-deploy.yaml`](.github/w
 
 Production runs queue instead of cancelling an earlier documentation refresh when a later SDK dispatch has no docs changes. PR previews retain cancellation of superseded runs.
 
-The workflow checks out the SDK docs, installs dependencies with the frozen lockfile, tests the changelog import, builds the site, and deploys it with Wrangler. Deployment credentials are managed as GitHub Actions secrets: `CLOUDFLARE_API_TOKEN`, `CF_GITHUB_APP_CLIENT_ID`, `CF_GITHUB_APP_CLIENT_SECRET`, `CF_COOKIE_SECRET`, and `CF_GITHUB_TOKEN`. Do not replace this process with manually managed local production secrets.
+The workflow checks out the SDK docs, installs dependencies with the frozen lockfile, tests the changelog import, builds the site, and deploys it with `cf deploy --prebuilt`. Deployment credentials are managed as GitHub Actions secrets: `CLOUDFLARE_API_TOKEN`, `CF_GITHUB_APP_CLIENT_ID`, `CF_GITHUB_APP_CLIENT_SECRET`, `CF_COOKIE_SECRET`, and `CF_GITHUB_TOKEN`. Do not replace this process with manually managed local production secrets.
 
 The Cloudflare environment is selected at build time with `CLOUDFLARE_ENV`, then
-Wrangler uses the generated deployment configuration. For a local preview, use
+the Cloudflare CLI uses the generated deployment configuration. For a local preview, use
 `CLOUDFLARE_ENV=preview pnpm build` followed by `pnpm preview`; do not select a
 different environment after building. Public HTML, CSS, images and text exports
-live in `dist/client/`; private Worker modules live in `dist/server/`. Keep build
-postprocessing and release checks pointed at the client directory. The Wrangler
-Action reads its version from the installed lockfile dependency, so local and
-deployment tooling stay aligned.
+live in `.cloudflare/output/v1/workers/default/assets/`; private Worker modules live in `.cloudflare/output/v1/workers/default/bundle/`. Keep build
+postprocessing and release checks pointed at the client directory. The pinned Cloudflare CLI deploys that same output after postprocessing.
 
 Starlight's server HTML processors require Satteri's optional WASI target when
 bundled for workerd. `pnpm-workspace.yaml` installs that target alongside the
@@ -259,9 +257,8 @@ Both representations include `Vary: Accept`; Markdown also identifies its static
 URL through `Content-Location`. Conditional asset requests retain their semantics.
 
 The custom Astro Worker entry point handles these core routes before static
-assets. `assets.run_worker_first` lists only the supported core-page aliases;
-other assets and API routes keep their existing routing. Local Wrangler is pinned
-to the same version as deployment because selective routing needs that support.
+assets. `assets.runWorkerFirst` lists the supported core-page aliases and legacy redirects;
+other assets and API routes keep their existing routing.
 Use `pnpm preview` on the production build to verify negotiation (Astro's dev
 server does not execute the production Worker entry point):
 
@@ -280,7 +277,7 @@ page metadata, HTML paragraphs
 marked `data-llms-summary`, and the exact Get started prompt marked
 `data-llms-instruction`. Selection and ordering are explicit; the text itself has one
 source of truth. No model runs during generation. Proposals must remain outside
-`dist/` and are never deployed by this command.
+`.cloudflare/output/v1/` and are never deployed by this command.
 
 Every build verifies that required pages exist, are in the sitemap and LLM index,
 have a self-canonical URL and an incoming internal link, and have no `noindex` meta
@@ -333,7 +330,7 @@ Before committing:
 
 1. Run the focused tests for the change.
 2. Run `pnpm build`.
-3. Inspect any generated changelog-cache change and the relevant passage in `dist/client/llms.txt` when marketing content changed.
+3. Inspect any generated changelog-cache change and the relevant passage in `.cloudflare/output/v1/workers/default/assets/llms.txt` when marketing content changed.
 
 ## License
 

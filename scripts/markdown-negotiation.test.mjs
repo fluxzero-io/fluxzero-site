@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import config from '../cloudflare.config.ts';
 import { prefersMarkdown, negotiateMarkdown } from '../src/server/markdown-negotiation.mjs';
 import { legacyMonitoringPaths, redirectLegacyMonitoring } from '../src/server/legacy-redirects.mjs';
 import { corePages } from './core-pages.mjs';
@@ -45,10 +45,9 @@ test('APIs, unrelated paths and writes fall through without fetching assets',asy
         assert.equal(await negotiateMarkdown(new Request('https://fluxzero.io'+path,{method,headers:{Accept:'text/markdown'}}),assets),undefined);
     }
 });
-test('worker-first configuration covers negotiated page aliases and temporary redirects',async()=>{
-    const config=JSON.parse(await readFile('wrangler.jsonc','utf8'));
+test('worker-first configuration covers negotiated page aliases and temporary redirects',()=>{
     const expected=corePages.flatMap(path=>path==='/'?[path,path+'index.html']:[path.slice(0,-1),path,path+'index.html']);
-    assert.deepEqual([...config.assets.run_worker_first].sort(),[...expected,...legacyMonitoringPaths].sort());
+    assert.deepEqual([...config.worker.assets.runWorkerFirst].sort(),[...expected,...legacyMonitoringPaths].sort());
 });
 
 test('legacy monitoring URLs redirect temporarily and preserve query context',()=>{

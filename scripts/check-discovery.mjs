@@ -1,3 +1,4 @@
+import { assetsDirectory } from './worker-output.mjs';
 import { readFile, readdir } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -82,7 +83,7 @@ async function htmlPages(directory, prefix = '') {
     }
     return result;
 }
-export async function checkDiscovery(directory = 'dist/client') {
+export async function checkDiscovery(directory = assetsDirectory) {
     const pages = await htmlPages(directory);
     const sitemap = new Set();
     const index = await readFile(join(directory, 'sitemap-index.xml'), 'utf8');

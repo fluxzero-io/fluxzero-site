@@ -32,6 +32,8 @@ pnpm-debug.log*
 
 
 .dev.vars
+.dev.vars.*
 .wrangler/
+.cloudflare/
 # SDK-sourced docs materialized by scripts/sync-sdk-docs.mjs
 src/content/docs/docs/

@@ -8,7 +8,7 @@ This is an Astro documentation site using pnpm as the package manager:
 
 - `pnpm install` - Install dependencies
 - `pnpm dev` - Start local development server at localhost:4321
-- `pnpm build` - Build production site to ./dist/
+- `pnpm build` - Build production site to ./.cloudflare/output/v1/
 - `pnpm preview` - Preview production build locally
 - `pnpm astro ...` - Run Astro CLI commands (e.g., `pnpm astro check`)
 
@@ -52,7 +52,7 @@ The fluxzero-sdk-java is an event-driven, distributed messaging framework with:
 This is a documentation site for fluxzero, built with:
 - **Astro 5** with **Starlight** theme for documentation
 - **TypeScript** configuration with strict mode
-- **Cloudflare Workers** deployment via Wrangler
+- **Cloudflare Workers** deployment via the Cloudflare CLI
 - **pnpm** for package management
 
 ### Content Structure
@@ -68,7 +68,7 @@ Content follows the Diataxis Framework (see https://diataxis.fr). ALWAYS follow 
 ### Key Configuration Files
 - `astro.config.mjs` - Astro configuration with Starlight integration and Cloudflare adapter
 - `src/content.config.ts` - Content collection schema configuration
-- `wrangler.jsonc` - Cloudflare Workers deployment configuration
+- `cloudflare.config.ts` - Cloudflare Workers deployment configuration
 - `tsconfig.json` - TypeScript configuration extending Astro strict preset
 
 ### Deployment

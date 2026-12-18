@@ -1,3 +1,4 @@
+import { assetsDirectory } from './worker-output.mjs';
 import { execFileSync } from 'node:child_process';
 import { readFile, readdir, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
@@ -23,7 +24,7 @@ async function docsSources(directory, prefix = '') {
     }
     return sources;
 }
-export async function addSitemapDates(directory = 'dist/client') {
+export async function addSitemapDates(directory = assetsDirectory) {
     const dates = new Map(marketingPages.map(path => [path, lastChanged(process.cwd(), [`src/pages/${path === '/' ? 'index' : path.slice(1,-1)}.astro`])]));
     const docsRoot = resolve(process.env.FLUXZERO_SDK_DOCS_SOURCE ?? '../fluxzero-sdk-java/docs/developer');
     for (const {path,file} of await docsSources(docsRoot)) dates.set(path, lastChanged(docsRoot,[file]));
