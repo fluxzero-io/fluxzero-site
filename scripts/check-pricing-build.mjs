@@ -1,16 +1,17 @@
+import { assetsDirectory } from './worker-output.mjs';
 import assert from 'node:assert/strict';
 import {existsSync, readFileSync} from 'node:fs';
 import {marketingPages} from './core-pages.mjs';
 
 // Keep the pricing checks ready for reactivation, and enforce its temporary removal.
 if (!marketingPages.includes('/pricing/')) {
-  assert.ok(!existsSync('dist/client/pricing'), 'Offline pricing must not emit HTML or Markdown');
+  assert.ok(!existsSync(`${assetsDirectory}/pricing`), 'Offline pricing must not emit HTML or Markdown');
   console.log('Pricing is offline; no pricing page or text export was emitted.');
   process.exit(0);
 }
 
-const html = readFileSync('dist/client/pricing/index.html', 'utf8');
-const markdown = readFileSync('dist/client/llms.txt', 'utf8');
+const html = readFileSync(`${assetsDirectory}/pricing/index.html`, 'utf8');
+const markdown = readFileSync(`${assetsDirectory}/llms.txt`, 'utf8');
 assert.ok(html.includes('id="capacity-catalog"'), 'Pricing must use the published capacity catalog');
 assert.equal((html.match(/data-plan-card=/g) || []).length, 2, 'Starter and Pro each need their own calculator');
 assert.ok(html.includes('pricing-v2-panel-current'), 'Use the original pricing presentation');

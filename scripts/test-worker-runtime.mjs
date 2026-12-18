@@ -6,18 +6,19 @@ import {createRequire} from 'node:module';
 import {createServer} from 'node:net';
 import {dirname, resolve} from 'node:path';
 import {setTimeout as delay} from 'node:timers/promises';
+import {workerDirectory} from './worker-output.mjs';
 import {corePages} from './core-pages.mjs';
 import {parseCookies, unsealCookiePayload} from '../src/pages/api/auth/_utils.ts';
 
 // Exercise the built workerd bundle. All requests stay on loopback, and the
 // GitHub login route only constructs a redirect; it never follows that redirect.
 const require = createRequire(import.meta.url);
-const cli = resolve(dirname(require.resolve('wrangler/package.json')), 'bin/wrangler.js');
-const redirect = JSON.parse(await readFile('.wrangler/deploy/config.json', 'utf8'));
-const config = JSON.parse(await readFile(resolve('.wrangler/deploy', redirect.configPath), 'utf8'));
+const cli = resolve(dirname(require.resolve('astro/package.json')), 'bin/astro.mjs');
+const config = JSON.parse(await readFile(resolve(workerDirectory, 'worker.config.json'), 'utf8'));
 if (process.env.CLOUDFLARE_ENV) {
-    assert.ok(config.name.endsWith(`-${process.env.CLOUDFLARE_ENV}`), 'Build must select the intended deployment environment');
-    assert.equal(config.vars.FEEDBACK_PROVIDER, 'github-issues');
+    assert.equal(config.name, `flux-website-${process.env.CLOUDFLARE_ENV}`);
+    assert.deepEqual(config.domains ?? [], process.env.CLOUDFLARE_ENV === 'production' ? ['fluxzero.io', 'www.fluxzero.io'] : []);
+    assert.equal(config.env.FEEDBACK_PROVIDER.value, 'github-issues');
 }
 
 const reservation = createServer();
@@ -27,14 +28,12 @@ const port = reservation.address().port;
 await new Promise(resolve => reservation.close(resolve));
 const origin = `http://127.0.0.1:${port}`;
 const secret = 'local-worker-fixture-cookie-key';
-const env = {...process.env, WRANGLER_SEND_METRICS: 'false'};
-for (const name of ['CLOUDFLARE_API_TOKEN', 'CLOUDFLARE_API_KEY', 'CF_API_TOKEN', 'GITHUB_TOKEN', 'GH_TOKEN']) delete env[name];
-const child = spawn(process.execPath, [cli, 'dev', '--local', '--ip', '127.0.0.1', '--port', String(port),
-    '--name', 'fluxzero-site-qualification',
-    '--var', 'FEEDBACK_PROVIDER:github-issues',
-    '--var', `COOKIE_SECRET:${secret}`,
-    '--var', 'GITHUB_APP_CLIENT_ID:local-worker-fixture',
-    '--var', 'GITHUB_APP_CLIENT_SECRET:local-worker-fixture'], {
+const env = {
+    PATH: process.env.PATH, HOME: process.env.HOME, CLOUDFLARE_ENV: process.env.CLOUDFLARE_ENV,
+    COOKIE_SECRET: secret, GITHUB_APP_CLIENT_ID: 'local-worker-fixture',
+    GITHUB_APP_CLIENT_SECRET: 'local-worker-fixture', GITHUB_TOKEN: 'local-worker-fixture'
+};
+const child = spawn(process.execPath, [cli, 'preview', '--host', '127.0.0.1', '--port', String(port)], {
     env, detached: true, stdio: ['ignore', 'pipe', 'pipe']
 });
 const exited = once(child, 'exit');

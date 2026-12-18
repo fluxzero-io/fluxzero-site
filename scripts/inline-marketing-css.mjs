@@ -1,3 +1,4 @@
+import { assetsDirectory } from './worker-output.mjs';
 import { readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -5,7 +6,7 @@ import { marketingPages } from './core-pages.mjs';
 
 // Keep documentation styles cacheable. Marketing entry pages embed their small
 // compiled stylesheets so first paint does not wait for additional requests.
-export async function inlineMarketingCss(directory = 'dist/client') {
+export async function inlineMarketingCss(directory = assetsDirectory) {
     for (const path of marketingPages) {
         const file = join(directory, path, 'index.html');
         let html = await readFile(file, 'utf8');

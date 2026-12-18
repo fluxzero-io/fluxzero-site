@@ -1,3 +1,4 @@
+import { assetsDirectory } from './worker-output.mjs';
 import { createHash } from 'node:crypto';
 import { readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
@@ -39,7 +40,7 @@ export function protectHomepageStyles(html) {
     return html.slice(0, insertionOffset) + meta + html.slice(insertionOffset);
 }
 
-export async function protectBuiltHomepage(directory = 'dist/client') {
+export async function protectBuiltHomepage(directory = assetsDirectory) {
     const file = join(directory, 'index.html');
     await writeFile(file, protectHomepageStyles(await readFile(file, 'utf8')));
     console.log('Protected homepage styles with a content-hashed policy.');

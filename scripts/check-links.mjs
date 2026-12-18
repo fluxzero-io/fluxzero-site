@@ -1,3 +1,4 @@
+import { assetsDirectory } from './worker-output.mjs';
 import { readdir, readFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -40,7 +41,7 @@ export function validateLinks(pages, files, redirects = new Map()) {
     }
     return [...new Set(errors)];
 }
-export async function checkLinks(directory = 'dist/client') {
+export async function checkLinks(directory = assetsDirectory) {
     const files = new Set(), pages = new Map(), redirects = new Map();
     async function walk(prefix = '') {
         for (const entry of await readdir(join(directory, prefix), { withFileTypes: true })) {

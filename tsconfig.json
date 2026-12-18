@@ -9,7 +9,7 @@
   ],
   "compilerOptions": {
     "types": [
-      "./worker-configuration.d.ts",
+      "./.cloudflare/types/index.d.ts",
       "node"
     ],
     "baseUrl": ".",
