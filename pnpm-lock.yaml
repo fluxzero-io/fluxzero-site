@@ -28,7 +28,7 @@ importers:
         version: 7.4.0
       '@astrojs/starlight':
         specifier: ^0.43.1
-        version: 0.43.3(@astrojs/markdown-remark@7.4.0)(astro@7.5.2(@astrojs/markdown-remark@7.4.0)(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@2.1.0)(sass@2.1.0)(tsx@4.23.16)(yaml@2.9.1))(typescript@6.0.3)
+        version: 0.43.4(@astrojs/markdown-remark@7.4.0)(astro@7.5.2(@astrojs/markdown-remark@7.4.0)(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@2.1.0)(sass@2.1.0)(tsx@4.23.16)(yaml@2.9.1))(typescript@6.0.3)
       '@types/node':
         specifier: ^24.19.2
         version: 24.19.5
@@ -254,11 +254,11 @@ packages:
       '@astrojs/starlight': '>=0.38.0'
       tailwindcss: ^4.0.0
 
-  '@astrojs/starlight@0.43.3':
-    resolution: {integrity: sha512-/VsF4gyWoJeoVvjWe40xHrL6b7SOWX72UPbvaVb8jeMso9GVWn9zY2OxjLWZLHr899D2fy+l9szFGsti3mfFvA==}
+  '@astrojs/starlight@0.43.4':
+    resolution: {integrity: sha512-rykVQSfSuXYknY2rMJlNvFBtNEFDU8WJV1eZJC67k7MF3WmyfPc5CIj7GjW6+1J5CKQ3w+vLyStVJgWfor/ECQ==}
     peerDependencies:
-      '@astrojs/markdown-remark': ^7.3.0
       astro: ^7.2.10
+      '@astrojs/markdown-remark': ^7.3.0
     peerDependenciesMeta:
       '@astrojs/markdown-remark':
         optional: true
@@ -4095,10 +4095,10 @@ snapshots:
 
   '@astrojs/starlight-tailwind@5.0.0(@astrojs/starlight@0.43.3(@astrojs/markdown-remark@7.4.0)(astro@7.5.2(@astrojs/markdown-remark@7.4.0)(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@2.1.0)(sass@2.1.0)(tsx@4.23.16)(yaml@2.9.1))(typescript@6.0.3))(tailwindcss@4.3.5)':
     dependencies:
-      '@astrojs/starlight': 0.43.3(@astrojs/markdown-remark@7.4.0)(astro@7.5.2(@astrojs/markdown-remark@7.4.0)(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@2.1.0)(sass@2.1.0)(tsx@4.23.16)(yaml@2.9.1))(typescript@6.0.3)
+      '@astrojs/starlight': 0.43.4(@astrojs/markdown-remark@7.4.0)(astro@7.5.2(@astrojs/markdown-remark@7.4.0)(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@2.1.0)(sass@2.1.0)(tsx@4.23.16)(yaml@2.9.1))(typescript@6.0.3)
       tailwindcss: 4.3.5
 
-  '@astrojs/starlight@0.43.3(@astrojs/markdown-remark@7.4.0)(astro@7.5.2(@astrojs/markdown-remark@7.4.0)(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@2.1.0)(sass@2.1.0)(tsx@4.23.16)(yaml@2.9.1))(typescript@6.0.3)':
+  '@astrojs/starlight@0.43.4(@astrojs/markdown-remark@7.4.0)(astro@7.5.2(@astrojs/markdown-remark@7.4.0)(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@2.1.0)(sass@2.1.0)(tsx@4.23.16)(yaml@2.9.1))(typescript@6.0.3)':
     dependencies:
       '@astrojs/markdown-satteri': 0.4.10
       '@astrojs/mdx': 8.1.6(@astrojs/markdown-remark@7.4.0)(@astrojs/markdown-satteri@0.4.10)(astro@7.5.2(@astrojs/markdown-remark@7.4.0)(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@2.1.0)(sass@2.1.0)(tsx@4.23.16)(yaml@2.9.1))
@@ -4130,7 +4130,6 @@ snapshots:
     optionalDependencies:
       '@astrojs/markdown-remark': 7.4.0
     transitivePeerDependencies:
-      - supports-color
       - typescript
 
   '@astrojs/telemetry@3.4.2':
@@ -7646,7 +7645,7 @@ snapshots:
   starlight-links-validator@0.27.2(@astrojs/starlight@0.43.3(@astrojs/markdown-remark@7.4.0)(astro@7.5.2(@astrojs/markdown-remark@7.4.0)(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@2.1.0)(sass@2.1.0)(tsx@4.23.16)(yaml@2.9.1))(typescript@6.0.3))(astro@7.5.2(@astrojs/markdown-remark@7.4.0)(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@2.1.0)(sass@2.1.0)(tsx@4.23.16)(yaml@2.9.1)):
     dependencies:
       '@astrojs/markdown-satteri': 0.4.10
-      '@astrojs/starlight': 0.43.3(@astrojs/markdown-remark@7.4.0)(astro@7.5.2(@astrojs/markdown-remark@7.4.0)(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@2.1.0)(sass@2.1.0)(tsx@4.23.16)(yaml@2.9.1))(typescript@6.0.3)
+      '@astrojs/starlight': 0.43.4(@astrojs/markdown-remark@7.4.0)(astro@7.5.2(@astrojs/markdown-remark@7.4.0)(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@2.1.0)(sass@2.1.0)(tsx@4.23.16)(yaml@2.9.1))(typescript@6.0.3)
       astro: 7.5.2(@astrojs/markdown-remark@7.4.0)(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@2.1.0)(sass@2.1.0)(tsx@4.23.16)(yaml@2.9.1)
       github-slugger: 2.0.0
       hast-util-from-html: 2.1.0
