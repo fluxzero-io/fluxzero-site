@@ -11,6 +11,7 @@ supportedArchitectures:
     - current
     - wasm32
 overrides:
+  'mermaid@11.17.2>es-toolkit': 1.53.1 # captainpatch: mermaid@11.17.2>es-toolkit=1.53.1
   'css-select@6.0.0>domutils': 4.1.0 # captainpatch: css-select@6.0.0>domutils=4.1.0
   'css-select@6.0.0>css-what': 8.1.0 # captainpatch: css-select@6.0.0>css-what=8.1.0
   'svgo@4.1.0>css-what': 8.1.0 # captainpatch: svgo@4.1.0>css-what=8.1.0
