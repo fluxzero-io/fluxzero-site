@@ -11,6 +11,7 @@ supportedArchitectures:
     - current
     - wasm32
 overrides:
+  'css-select@6.0.0>domutils': 4.1.0 # captainpatch: css-select@6.0.0>domutils=4.1.0
   'css-select@6.0.0>css-what': 8.1.0 # captainpatch: css-select@6.0.0>css-what=8.1.0
   'svgo@4.1.0>css-what': 8.1.0 # captainpatch: svgo@4.1.0>css-what=8.1.0
   # Mermaid 11's supported range lags the KaTeX security fixes. Reassess when
