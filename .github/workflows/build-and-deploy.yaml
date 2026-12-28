@@ -135,11 +135,14 @@ jobs:
         run: pnpm test:worker
 
       - name: Deploy to Cloudflare
-        # Bot and fork PRs qualify the same build without any deployment secrets.
+        # A maintainer pushing to a bot PR must not enable previews.
         if: >-
           steps.sdk-docs.outputs.changed == 'true' &&
           github.actor != 'dependabot[bot]' &&
-          (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+          (github.event_name != 'pull_request' ||
+           (github.event.pull_request.user.type == 'User' &&
+            github.event.sender.type == 'User' &&
+            github.event.pull_request.head.repo.full_name == github.repository))
         run: |
           set -euo pipefail
           secrets_file=$(mktemp --suffix=.json "$RUNNER_TEMP/worker-secrets.XXXXXX")

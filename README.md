@@ -199,7 +199,7 @@ pnpm preview
 
 Deployment is automated by [`.github/workflows/build-and-deploy.yaml`](.github/workflows/build-and-deploy.yaml):
 
-- A trusted human pull request builds and deploys the `preview` Cloudflare environment. Dependabot and fork PRs run the same build and runtime checks without deployment secrets or preview publication.
+- A PR preview requires a same-repository branch, a human author and a human event sender. Bot and fork PRs run the same build and runtime checks without publishing a preview.
 - A push to `main` builds and deploys the `production` environment at [fluxzero.io](https://fluxzero.io).
 - `workflow_dispatch` can start the workflow manually.
 - An SDK repository dispatch rebuilds the website when any file under `docs/developer/` changed, including Markdown, MDX and images. Documentation-only SDK pushes can trigger this refresh without an SDK release; the dispatch pins the exact source commit.
@@ -220,11 +220,9 @@ bundled for workerd. `pnpm-workspace.yaml` installs that target alongside the
 native host target. The same file records two scoped security overrides and
 their upstream review conditions. TypeScript remains on 6 because Astro Check
 does not yet support 7; Mermaid remains on 11 until its Astro integration supports
-12. PNPM stays on 10 while that is the newest line supported by Dependabot.
-Daily npm, Actions and product-code Maven updates use the separate Dependabot
-App only for minor/patch merges behind `Website required checks`; its key stays
-outside build jobs. Existing explicit main/deployment and SDK-dispatch behavior
-is preserved.
+12. The [Captain Patch policy](.mrpatch.yml) keeps pnpm major upgrades out of
+routine updates and covers npm, GitHub Actions and the product-code Maven
+project. Automatic merges require `Website required checks`.
 
 `pnpm test:worker` starts and cleans up its own local Worker with synthetic
 bindings. It checks the ten core pages, Markdown/HEAD negotiation, redirects,
