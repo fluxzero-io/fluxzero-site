@@ -1,107 +1,61 @@
-import type { Loader } from 'astro/loaders';
-import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'fs';
-import { join, dirname } from 'path';
+import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { dirname } from 'node:path';
+import { z } from 'astro/zod';
 import { major, valid } from 'semver';
+import { fetchReleases, type GitHubRelease } from './github-releases.ts';
 
-import { fetchReleases, type GitHubRelease } from './github-releases';
-const CACHE_FILE = join(process.cwd(), 'src', 'data', 'changelog-cache.json');
+const changelogRelease = z.object({
+  version: z.string(),
+  date: z.string(),
+  body: z.string(),
+  url: z.string(),
+  quarterKey: z.string(),
+  year: z.number(),
+  quarter: z.string(),
+});
+type ChangelogRelease = z.infer<typeof changelogRelease>;
 
-interface ChangelogRelease {
-  version: string;
-  date: string;
-  body: string;
-  url: string;
-  quarterKey: string;
-  year: number;
-  quarter: string;
+// The docs generator must paginate this result in the same run that fetched it.
+export async function loadChangelogReleases(
+  cacheFile: string,
+  request: typeof fetch = fetch,
+  optional = process.env.FLUXZERO_ALLOW_CACHED_RELEASES === 'true',
+): Promise<ChangelogRelease[]> {
+  const cached = await readCachedReleases(cacheFile);
+  const cutoffs = activeReleaseCutoffs(cached);
+  let releases: GitHubRelease[];
+  try {
+    releases = await fetchReleases(request, cutoffs);
+    if (!releases.length) throw new Error('No SDK releases returned for the changelog.');
+  } catch (error) {
+    if (!optional || !cached.length) throw error;
+    console.warn(`GitHub release sync failed. Using ${cached.length} cached releases.`, error);
+    return cached;
+  }
+
+  // The cache already contains formatted notes. Formatting again could strip a scope such as "docs:".
+  const refreshed = releases.map(release => changelogRelease.parse(formatChangelogRelease(release)));
+  const result = cutoffs.size === 2 ? mergeRefreshedReleases(refreshed, cached) : refreshed;
+  if (JSON.stringify(cached) !== JSON.stringify(result)) {
+    const cache = { lastUpdated: new Date().toISOString(), latestVersion: result[0].version, releases: result };
+    await mkdir(dirname(cacheFile), { recursive: true });
+    const temp = `${cacheFile}.${process.pid}.tmp`;
+    await writeFile(temp, JSON.stringify(cache, null, 2));
+    await rename(temp, cacheFile);
+  }
+  return result;
 }
 
-interface ChangelogCache {
-  lastUpdated: string;
-  latestVersion: string;
-  releases: ChangelogRelease[];
-}
-
-export function changelogLoader(): Loader {
-  return {
-    name: 'changelog-loader',
-    async load({ store, logger, parseData }) {
-      logger.info("Loading changelog releases");
-      
-      // Check if GitHub releases are optional from npm config
-      const isOptional = process.env.npm_package_config_ghreleases_optional === 'true';
-      const shouldThrowErrors = !isOptional;
-      
-      try {
-        // Clear existing store
-        store.clear();
-        
-        // Read cached data if it exists
-        const cachedData = await readCacheFile();
-        // Refresh both active maintenance lines independently. GitHub publishes
-        // 1.x and 2.x releases in one chronological stream, so one page normally
-        // contains both cutoffs and older history can stay in the checked-in cache.
-        const cutoffs = activeReleaseCutoffs(cachedData.releases);
-        const gitHubReleases = await fetchReleases(fetch, cutoffs);
-        const refreshedReleases = gitHubReleases.map(formatChangelogRelease);
-        const allReleases = cutoffs.size === 2
-          ? mergeRefreshedReleases(refreshedReleases, cachedData.releases)
-          : refreshedReleases;
-        if (JSON.stringify(cachedData.releases) !== JSON.stringify(allReleases)) {
-          await writeCacheFile({
-            lastUpdated: new Date().toISOString(),
-            latestVersion: allReleases[0]?.version || '',
-            releases: allReleases
-          });
-          logger.info(`Reconciled cache with ${allReleases.length} releases`);
-        }
-
-        // Add all releases to the store
-        for (const release of allReleases) {
-          const data = await parseData({
-            id: release.version,
-            data: { ...release }
-          });
-          
-          store.set({
-            id: release.version,
-            data
-          });
-        }
-        
-        logger.info(`Loaded ${allReleases.length} changelog releases`);
-        
-      } catch (error) {
-        if (shouldThrowErrors) {
-          logger.error(`Failed to load changelog: ${error}`);
-          throw error;
-        } else {
-          logger.warn(`Failed to load changelog (continuing with cached data): ${error}`);
-          
-          // Try to load cached data even if GitHub API failed
-          const cachedData = await readCacheFile();
-          if (cachedData.releases.length > 0) {
-            logger.info(`Using ${cachedData.releases.length} cached releases after GitHub API failure`);
-            
-            // Add cached releases to the store
-            for (const release of cachedData.releases) {
-              const data = await parseData({
-                id: release.version,
-                data: { ...normalizeChangelogRelease(release) }
-              });
-              
-              store.set({
-                id: release.version,
-                data
-              });
-            }
-          } else {
-            logger.warn("No cached data available and GitHub API failed - changelog will be empty");
-          }
-        }
-      }
+async function readCachedReleases(cacheFile: string): Promise<ChangelogRelease[]> {
+  try {
+    const cache = JSON.parse(await readFile(cacheFile, 'utf8'));
+    return changelogRelease.array().parse(cache.releases);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
+      console.warn('Could not read the changelog cache. Fetching the full history.', error);
     }
-  };
+    return [];
+  }
 }
 
 function activeReleaseCutoffs(releases: ChangelogRelease[]): Map<number, string> {
@@ -126,7 +80,7 @@ function mergeRefreshedReleases(
   const refreshedByVersion = new Map(refreshed.map(release => [release.version, release]));
   return [
     ...refreshed.filter(release => !cachedVersions.has(release.version)),
-    ...cached.map(release => refreshedByVersion.get(release.version) ?? normalizeChangelogRelease(release)),
+    ...cached.map(release => refreshedByVersion.get(release.version) ?? release),
   ];
 }
 
@@ -172,11 +126,6 @@ function formatChangelogRelease(release: GitHubRelease): ChangelogRelease {
     year,
     quarter,
   };
-}
-
-function normalizeChangelogRelease(release: ChangelogRelease): ChangelogRelease {
-  const body = simplifyConventionalCommitSubjects(labelCommitLinks(compactDependencyUpdateBodies(expandCommitMessageDetails(release.body))));
-  return body === release.body ? release : { ...release, body };
 }
 
 function getReleaseDate(release: GitHubRelease): string {
@@ -511,38 +460,4 @@ function simplifyConventionalCommitSubject(subject: string): string {
   }
 
   return scope ? `${leading}${scope}: ${summary}` : `${leading}${summary}`;
-}
-
-async function readCacheFile(): Promise<ChangelogCache> {
-  try {
-    if (!existsSync(CACHE_FILE)) {
-      return {
-        lastUpdated: '',
-        latestVersion: '',
-        releases: []
-      };
-    }
-    
-    const content = readFileSync(CACHE_FILE, 'utf-8');
-    return JSON.parse(content);
-  } catch (error) {
-    console.warn('Failed to read cache file:', error);
-    return {
-      lastUpdated: '',
-      latestVersion: '',
-      releases: []
-    };
-  }
-}
-
-async function writeCacheFile(cache: ChangelogCache): Promise<void> {
-  try {
-    // Ensure the directory exists
-    mkdirSync(dirname(CACHE_FILE), { recursive: true });
-    
-    // Write the cache file
-    writeFileSync(CACHE_FILE, JSON.stringify(cache, null, 2));
-  } catch (error) {
-    console.warn('Failed to write cache file:', error);
-  }
 }

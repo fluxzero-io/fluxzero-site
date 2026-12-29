@@ -1,15 +1,9 @@
 #!/usr/bin/env node
-import { mkdir, readdir, readFile, rm, stat, copyFile, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, rm, stat, copyFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { compareReleasesByDate, formatReleaseDate, changelogPageUrl, paginateReleases, changelogAnchorPages } from './changelog-pagination.mjs';
 import { fileURLToPath } from 'node:url';
-
-const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const defaultSource = path.resolve(repoRoot, '..', 'fluxzero-sdk-java', 'docs', 'developer');
-const sourceDir = path.resolve(repoRoot, process.env.FLUXZERO_SDK_DOCS_SOURCE ?? defaultSource);
-const targetDir = path.join(repoRoot, 'src', 'content', 'docs', 'docs');
-const changelogCacheFile = path.join(repoRoot, 'src', 'data', 'changelog-cache.json');
-const changelogTargetFile = path.join(targetDir, 'about', 'changelog.mdx');
+import { loadChangelogReleases } from '../src/loaders/changelog-loader.ts';
 
 async function pathExists(filePath) {
   try {
@@ -50,325 +44,6 @@ function escapeAttribute(value) {
     .replaceAll('"', '&quot;')
     .replaceAll('<', '&lt;')
     .replaceAll('>', '&gt;');
-}
-
-function expandCommitMessageDetails(body) {
-  return body.replace(/<details class="commit-message-details">/g, '<details open class="commit-message-details">');
-}
-
-function compactDependencyUpdateBodies(body) {
-  return body.replace(
-    /<details(?:\s+open)?\s+class="commit-message-details"><summary>([\s\S]*?)<\/summary>\s*<div class="commit-message-body">\s*([\s\S]*?)\s*<\/div>\s*<\/details>/g,
-    (match, summary, bodyHtml) => {
-      const dependencyBody = renderCompactDependencyBody(bodyHtml, stripHtml(summary));
-      if (!dependencyBody) {
-        return match;
-      }
-      return `<details open class="commit-message-details"><summary>${summary}</summary>\n${dependencyBody}\n</details>`;
-    }
-  );
-}
-
-function renderCompactDependencyBody(bodyHtml, summary) {
-  const bodyText = htmlToText(bodyHtml);
-  if (isAlreadyCompactDependencyBody(bodyHtml, bodyText)) {
-    return '';
-  }
-
-  const updates = parseDependencyUpdates(bodyText, summary);
-  if (updates.length === 0) {
-    return '';
-  }
-
-  if (updates.length === 1) {
-    return `<div class="commit-message-body">\n<p>${renderDependencyUpdate(updates[0])}</p>\n</div>`;
-  }
-
-  const items = updates.map((update) => `<li>${renderDependencyUpdate(update)}</li>`).join('\n');
-  return `<div class="commit-message-body">\n<ul>\n${items}\n</ul>\n</div>`;
-}
-
-function isAlreadyCompactDependencyBody(bodyHtml, bodyText) {
-  return /<strong>[\s\S]*?<\/strong>/.test(bodyHtml) &&
-    (/\s->\s/.test(bodyText) || /:\s+(?:to|from)\s+\S+/i.test(bodyText)) &&
-    !/updated-dependencies:|\b(?:Bumps|Updates)\b|\|\s*Package\s*\|/i.test(bodyText);
-}
-
-function renderDependencyUpdate(update) {
-  let versionChange = '';
-  if (update.from && update.to) {
-    versionChange = `: ${escapeHtml(update.from)} -> ${escapeHtml(update.to)}`;
-  } else if (update.to) {
-    versionChange = `: to ${escapeHtml(update.to)}`;
-  } else if (update.from) {
-    versionChange = `: from ${escapeHtml(update.from)}`;
-  }
-  const changelogLink = update.changelogUrl
-    ? ` <a href="${escapeHtml(update.changelogUrl)}">changelog</a>`
-    : '';
-  return `<strong>${escapeHtml(update.name)}</strong>${versionChange}${changelogLink}`;
-}
-
-function parseDependencyUpdates(body, subject) {
-  if (!isDependencyUpdate(body, subject)) {
-    return [];
-  }
-
-  const updates = [];
-  const seen = new Set();
-  const addUpdate = (update) => {
-    if (!update?.name || /dependency-updates group/i.test(update.name)) {
-      return;
-    }
-    const key = `${update.name}\0${update.from}\0${update.to}`;
-    if (seen.has(key)) {
-      return;
-    }
-    seen.add(key);
-    updates.push(update);
-  };
-
-  for (const update of parseDependencyTextUpdates(body)) {
-    addUpdate(update);
-  }
-
-  for (const update of parseDependencyTableUpdates(body)) {
-    addUpdate(update);
-  }
-
-  if (updates.length === 0) {
-    addUpdate(parseDependencySubject(subject, body));
-  }
-
-  return updates;
-}
-
-function isDependencyUpdate(body, subject) {
-  return /updated-dependencies:/i.test(body) ||
-    /^deps(?:\([^)]*\))?:\s*bump\b/i.test(subject) ||
-    /^deps(?:\([^)]*\))?:\s*Update\b/i.test(subject) ||
-    /\b(?:Bumps|Updates)\b[\s\S]*\bfrom\b[\s\S]*\bto\b/i.test(body);
-}
-
-function parseDependencyTableUpdates(body) {
-  return body
-    .split(/\r?\n/)
-    .map((line) => {
-      const match = line.match(/^\|\s*(?:\[([^\]]+)\]\(([^)]+)\)|`([^`]+)`|([^|`]+?))\s*\|\s*`?([^`|]+?)`?\s*\|\s*`?([^`|]+?)`?\s*\|$/);
-      if (!match) {
-        return undefined;
-      }
-
-      const [, linkedName, , tickedName, plainName, from, to] = match;
-      const name = normalizeDependencyName(linkedName || tickedName || plainName);
-      if (!name || /^Package$/i.test(name) || /^-+$/.test(name)) {
-        return undefined;
-      }
-
-      return {
-        name,
-        from: normalizeVersion(from),
-        to: normalizeVersion(to),
-        changelogUrl: '',
-      };
-    })
-    .filter(Boolean);
-}
-
-function parseDependencyTextUpdates(body) {
-  const updates = [];
-  const pattern = /\b(?:Bumps|Updates)\s+(?:\[([^\]]+)\]\(([^)]+)\)|`([^`]+)`|(.+?))\s+from\s+`?([^\s`,]+)`?\s+to\s+`?([^\s`,]+)`?\.?/gi;
-  let match;
-
-  while ((match = pattern.exec(body)) !== null) {
-    const [, linkedName, , tickedName, plainName, from, to] = match;
-    const name = normalizeDependencyName(linkedName || tickedName || plainName);
-    if (!name) {
-      continue;
-    }
-
-    const nextBody = body.slice(match.index);
-    const nextUpdateIndex = nextBody.slice(1).search(/\n\s*(?:Bumps|Updates)\s+/i);
-    const block = nextUpdateIndex === -1 ? nextBody : nextBody.slice(0, nextUpdateIndex + 1);
-    updates.push(enrichDependencyLink({
-      name,
-      from: normalizeVersion(from),
-      to: normalizeVersion(to),
-      changelogUrl: '',
-    }, block));
-  }
-
-  return updates;
-}
-
-function parseDependencySubject(subject, body) {
-  const bumpMatch = subject.match(/\bbump\s+(.+?)\s+from\s+([^\s]+)\s+to\s+([^\s()]+)(?:\s+\([^)]*\))*\.?$/i) ||
-    subject.match(/\bbump\s+(.+?)(?:\s+\([^)]*\))*\.?$/i);
-  if (bumpMatch) {
-    return enrichDependencyLink({
-      name: normalizeDependencyName(bumpMatch[1]),
-      from: normalizeVersion(bumpMatch[2] || ''),
-      to: normalizeVersion(bumpMatch[3] || ''),
-      changelogUrl: '',
-    }, body);
-  }
-
-  const updateMatch = subject.match(/\bUpdate\s+(?:dependency\s+)?(.+?)\s+to\s+v?([^\s()]+)(?:\s+\([^)]*\))*$/i);
-  if (updateMatch) {
-    return enrichDependencyLink({
-      name: normalizeDependencyName(updateMatch[1]),
-      from: '',
-      to: normalizeVersion(updateMatch[2] || ''),
-      changelogUrl: '',
-    }, body);
-  }
-
-  return undefined;
-}
-
-function enrichDependencyLink(update, body) {
-  return {
-    ...update,
-    changelogUrl: findDependencyChangelogUrl(body) || '',
-  };
-}
-
-function findDependencyChangelogUrl(body) {
-  const changelog = body.match(/-\s+\[Changelog\]\(([^)]+)\)/i);
-  if (changelog) {
-    return changelog[1];
-  }
-
-  const releaseNotes = body.match(/-\s+\[Release notes\]\(([^)]+)\)/i);
-  return releaseNotes ? releaseNotes[1] : '';
-}
-
-function normalizeDependencyName(value) {
-  return normalizeText(value)
-    .replace(/^the\s+/i, '')
-    .replace(/\s+group(?:\s+across.*)?$/i, '')
-    .replace(/\s+(?:Docker digest|action)$/i, '')
-    .replace(/[,.]$/g, '')
-    .replace(/^deps(?:\([^)]*\))?:\s*/i, '')
-    .trim();
-}
-
-function normalizeVersion(value) {
-  return normalizeText(value).replace(/^v(?=\d)/i, '').replace(/[,.]$/g, '');
-}
-
-function normalizeText(value) {
-  return (value || '').trim();
-}
-
-function htmlToText(html) {
-  return decodeHtml(html)
-    .replace(/<br\s*\/?>/gi, '\n')
-    .replace(/<a\s+href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/gi, '[$2]($1)')
-    .replace(/<\/p>\s*<p>/gi, '\n\n')
-    .replace(/<\/?p>/gi, '')
-    .replace(/<[^>]+>/g, '')
-    .trim();
-}
-
-function stripHtml(html) {
-  return decodeHtml(html.replace(/<[^>]+>/g, '')).trim();
-}
-
-function decodeHtml(value) {
-  return value
-    .replace(/&#8203;/g, '')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/&amp;/g, '&');
-}
-
-function escapeHtml(value) {
-  return value
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;')
-    .replaceAll("'", '&#39;');
-}
-
-function labelCommitLinks(body) {
-  const placeholders = [];
-  const storeCommitLink = (html) => {
-    const index = placeholders.push(html) - 1;
-    return `%%FLUXZERO_COMMIT_LINK_${index}%%`;
-  };
-  const renderCommitLink = (href) => {
-    return `<span class="commit-link-wrap">(<a class="commit-link" href="${href}" target="_blank" rel="noreferrer">GitHub</a>)</span>`;
-  };
-
-  return body
-    .replace(
-      /(?:<span class="commit-link-wrap">)+\(<a class="commit-link" href="([^"]*\/commit\/[^"]+)"(?:\s+target="[^"]*")?(?:\s+rel="[^"]*")?>(?:commit|github|GitHub)<\/a>\)(?:<\/span>)+/g,
-      (_, href) => storeCommitLink(renderCommitLink(href))
-    )
-    .replace(
-      /\(<a href="([^"]*\/commit\/[^"]+)"><code>[0-9a-f]{7,40}<\/code><\/a>\)/g,
-      (_, href) => storeCommitLink(renderCommitLink(href))
-    )
-    .replace(
-      /\(<a class="commit-link" href="([^"]*\/commit\/[^"]+)"(?:\s+target="[^"]*")?(?:\s+rel="[^"]*")?>(?:commit|github|GitHub)<\/a>\)/g,
-      (_, href) => storeCommitLink(renderCommitLink(href))
-    )
-    .replace(
-      /<a class="commit-link" href="([^"]*\/commit\/[^"]+)"(?:\s+target="[^"]*")?(?:\s+rel="[^"]*")?>(?:commit|github|GitHub)<\/a>/g,
-      (_, href) => storeCommitLink(`<a class="commit-link" href="${href}" target="_blank" rel="noreferrer">GitHub</a>`)
-    )
-    .replace(
-      /%%FLUXZERO_COMMIT_LINK_(\d+)%%/g,
-      (_, index) => placeholders[Number(index)] ?? ''
-    );
-}
-
-function simplifyConventionalCommitSubjects(body) {
-  return body
-    .replace(
-      /(<summary>)([^<]*?)(?=\s*(?:<span class="commit-link-wrap"|<\/summary>))/g,
-      (_, prefix, subject) => `${prefix}${simplifyConventionalCommitSubject(subject)}`
-    )
-    .replace(
-      /(<li>)(?!<)([^<]*?)(?=\s*(?:<span class="commit-link-wrap"|<\/li>))/g,
-      (_, prefix, subject) => `${prefix}${simplifyConventionalCommitSubject(subject)}`
-    );
-}
-
-const conventionalCommitTypes = new Set([
-  'build',
-  'chore',
-  'ci',
-  'deps',
-  'docs',
-  'feat',
-  'fix',
-  'perf',
-  'refactor',
-  'style',
-  'test',
-]);
-
-function simplifyConventionalCommitSubject(subject) {
-  const match = subject.match(/^(\s*)([a-z]+)(?:\(([^)]+)\))?!?:\s+(.+)$/i);
-  if (!match) {
-    return subject;
-  }
-
-  const [, leading, type, scope, summary] = match;
-  if (!conventionalCommitTypes.has(type.toLowerCase())) {
-    return subject;
-  }
-
-  return scope ? `${leading}${scope}: ${summary}` : `${leading}${summary}`;
-}
-
-function normalizeReleaseBody(body) {
-  return simplifyConventionalCommitSubjects(labelCommitLinks(compactDependencyUpdateBodies(expandCommitMessageDetails(body))));
 }
 
 function groupReleasesByYear(releases) {
@@ -949,51 +624,44 @@ ${pagination}
 `;
 }
 
-async function generateChangelogPage() {
-  if (!(await pathExists(changelogCacheFile))) {
-    return false;
-  }
-
-  const cache = JSON.parse(await readFile(changelogCacheFile, 'utf8'));
-  if (!Array.isArray(cache.releases) || cache.releases.length === 0) {
-    return false;
-  }
-
-  const pages = paginateReleases(cache.releases);
+async function generateChangelogPages(directory, allReleases) {
+  await mkdir(directory, { recursive: true });
+  const pages = paginateReleases(allReleases);
   const anchorPages = changelogAnchorPages(pages);
   for (const [index, releases] of pages.entries()) {
     const page = index + 1;
     const suffix = page === 1 ? '' : `-${page}`;
     // Each MDX page imports only the bodies it renders.
     const releaseBodies = Object.fromEntries(
-      releases.map((release) => [release.version, normalizeReleaseBody(release.body)])
+      releases.map((release) => [release.version, release.body])
     );
-    await writeFile(path.join(path.dirname(changelogTargetFile), `changelog-release-bodies${suffix}.json`),
+    await writeFile(path.join(directory, `changelog-release-bodies${suffix}.json`),
       JSON.stringify(releaseBodies), 'utf8');
-    await writeFile(path.join(path.dirname(changelogTargetFile), `changelog${suffix}.mdx`),
+    await writeFile(path.join(directory, `changelog${suffix}.mdx`),
       renderChangelogPage(releases, page, pages.length, anchorPages), 'utf8');
   }
-  return true;
 }
 
-if (!(await pathExists(sourceDir))) {
-  console.error(
-    'Fluxzero SDK docs not found at ' + sourceDir + '. ' +
-      'Set FLUXZERO_SDK_DOCS_SOURCE or check out fluxzero-sdk-java next to this repo.',
-  );
-  process.exit(1);
+export async function syncSdkDocs(repoRoot, sourceDir, request = fetch) {
+  const targetDir = path.join(repoRoot, 'src', 'content', 'docs', 'docs');
+  const cacheFile = path.join(repoRoot, 'src', 'data', 'changelog-cache.json');
+  if (!(await pathExists(sourceDir))) {
+    throw new Error('Fluxzero SDK docs not found at ' + sourceDir + '. ' +
+      'Set FLUXZERO_SDK_DOCS_SOURCE or check out fluxzero-sdk-java next to this repo.');
+  }
+
+  const releases = await loadChangelogReleases(cacheFile, request);
+  await rm(targetDir, { recursive: true, force: true });
+  const mdxCount = await copyDirectory(sourceDir, targetDir);
+  if (mdxCount === 0) throw new Error('No MDX docs found in ' + sourceDir + '.');
+
+  await generateChangelogPages(path.join(targetDir, 'about'), releases);
+  console.log(`Generated changelog pages for ${releases.length} SDK releases.`);
+  console.log('Synced ' + mdxCount + ' SDK docs pages from ' + sourceDir + ' to ' + targetDir + '.');
 }
 
-await rm(targetDir, { recursive: true, force: true });
-const mdxCount = await copyDirectory(sourceDir, targetDir);
-const generatedChangelog = await generateChangelogPage();
-
-if (mdxCount === 0) {
-  console.error('No MDX docs found in ' + sourceDir + '.');
-  process.exit(1);
-}
-
-console.log('Synced ' + mdxCount + ' SDK docs pages from ' + sourceDir + ' to ' + targetDir + '.');
-if (generatedChangelog) {
-  console.log('Generated paginated changelog from ' + changelogCacheFile + '.');
+if (import.meta.main) {
+  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+  const source = process.env.FLUXZERO_SDK_DOCS_SOURCE ?? '../fluxzero-sdk-java/docs/developer';
+  await syncSdkDocs(root, path.resolve(root, source));
 }
