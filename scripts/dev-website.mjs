@@ -11,7 +11,7 @@ if (!['stub', 'live'].includes(mode) || !/^\d+$/.test(port || '') || Number(port
 if (mode === 'live' && existsSync('.env.local')) process.loadEnvFile('.env.local');
 const environment = { ...process.env };
 // Local previews should stay available when the public GitHub release API is rate limited.
-environment.npm_package_config_ghreleases_optional = 'true';
+environment.FLUXZERO_ALLOW_CACHED_RELEASES = 'true';
 environment.npm_package_config_javadoc_optional = 'true';
 let stub;
 if (mode === 'stub') {

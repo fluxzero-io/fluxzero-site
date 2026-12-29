@@ -49,7 +49,7 @@ uses this index too; classes without a class description can still be opened in 
 
 Relative Markdown links to `.md` and `.mdx` source files are resolved to the target's frontmatter `slug` when rendered. Query strings and fragments are preserved. Missing targets or slugs fail the build, and the final link check validates the published routes.
 
-A GitHub token is not required for ordinary local development. The changelog loader can read public releases without authentication, although setting `GITHUB_TOKEN` avoids GitHub's lower anonymous rate limit:
+A GitHub token is not required for ordinary local development. The docs sync can read public releases without authentication, although setting `GITHUB_TOKEN` avoids GitHub's lower anonymous rate limit:
 
 ```bash
 GITHUB_TOKEN=your_token pnpm dev
@@ -134,8 +134,8 @@ Run commands from the repository root.
 | `pnpm build` | Create the production Worker and static assets in `.cloudflare/output/v1/` |
 | `pnpm test:worker` | Exercise the built Worker on loopback with synthetic auth bindings, without publishing or contacting GitHub login |
 | `pnpm preview` | Serve the existing production build locally with Astro and workerd |
-| `pnpm sync:docs` | Refresh the generated docs from `fluxzero-sdk-java` |
-| `pnpm astro sync` | Refresh Astro content, generated types, and the release cache |
+| `pnpm sync:docs` | Refresh SDK docs, release notes and paginated changelog pages |
+| `pnpm astro sync` | Refresh Astro content and generated types from the synced docs |
 | `pnpm test:changelog` | Run the changelog import regression tests |
 | `pnpm test:discovery` | Test the discoverability release checks and source modification dates |
 | `pnpm check:discovery` | Check the existing build without rebuilding |
@@ -318,7 +318,20 @@ submission requires an authorized property; it is not simulated by the build.
 
 ## Changelog
 
-Astro's content sync reconciles the complete public release history from `fluxzero-sdk-java` with `src/data/changelog-cache.json`. It includes semantic versions from `0.1192.0` onward, including prereleases, and excludes drafts and releases without meaningful notes. A GitHub API failure aborts the default build before a partial cache can be written.
+`pnpm sync:docs` fetches releases from `fluxzero-sdk-java` before Astro reads the docs.
+It generates every changelog page, its release bodies and the fragment index from
+the same list. Both `pnpm dev` and `pnpm build` run this step automatically.
+
+The sync fetches the full history if either the 1.x or 2.x line is missing from
+`src/data/changelog-cache.json`. Otherwise it updates each line up to and including
+its newest cached release and retains older history. It includes semantic versions
+from `0.1192.0` onward, including prereleases, and skips drafts and empty notes.
+
+CI requires a successful GitHub import. On release notifications, the link check
+also requires the announced SDK release in the rendered changelog before deployment.
+For local work, set `FLUXZERO_ALLOW_CACHED_RELEASES=true` to use cached releases
+if GitHub is unavailable. A failed fetch leaves the cache intact. Without a usable cache
+the sync fails.
 
 ## Contributing
 

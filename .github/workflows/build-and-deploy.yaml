@@ -122,7 +122,8 @@ jobs:
         run: pnpm build
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          npm_package_config_ghreleases_optional: 'false'
+          FLUXZERO_ALLOW_CACHED_RELEASES: 'false'
+          FLUXZERO_SDK_VERSION: ${{ github.event.client_payload.sdk_version }}
           FLUXZERO_SDK_DOCS_SOURCE: .cache/fluxzero-sdk-java/docs/developer
           PRICING_CATALOG_URL: ${{ vars.PRICING_CATALOG_URL }}
           PUBLIC_WEBSITE_OIDC_ENABLED: ${{ github.ref == 'refs/heads/main' && 'true' || 'false' }}
