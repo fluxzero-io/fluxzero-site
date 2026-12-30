@@ -220,7 +220,7 @@ bundled for workerd. `pnpm-workspace.yaml` installs that target alongside the
 native host target. The same file records two scoped security overrides and
 their upstream review conditions. TypeScript remains on 6 because Astro Check
 does not yet support 7; Mermaid remains on 11 until its Astro integration supports
-12. The [Captain Patch policy](.mrpatch.yml) keeps pnpm major upgrades out of
+12. The [Captain Patch policy](.captainpatch.yml) keeps pnpm major upgrades out of
 routine updates and covers npm, GitHub Actions and the product-code Maven
 project. Automatic merges require `Website required checks`.
 
