@@ -1,0 +1,23 @@
+github-actions:
+  commit-message:
+    prefix: 'deps(actions):'
+npm:
+  versioning-strategy: widen
+  ignore:
+  - dependency-name: typescript
+    update-types:
+    - version-update:semver-major
+  - dependency-name: mermaid
+    update-types:
+    - version-update:semver-major
+  - dependency-name: pnpm
+    update-types:
+    - version-update:semver-major
+  - dependency-name: "@types/node"
+    update-types:
+    - version-update:semver-major
+  commit-message:
+    prefix: 'deps(npm):'
+maven:
+  commit-message:
+    prefix: 'deps(maven):'
